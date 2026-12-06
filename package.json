@@ -1,0 +1,55 @@
+{
+  "name": "dsh-digest-delivery",
+  "version": "0.1.0",
+  "description": "Format, render, and deliver Chinese digests as text or linked PDF files over OneBot.",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "types",
+    "fixtures",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "author": "dieWehmut",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dieWehmut/dsh-digest-delivery.git"
+  },
+  "homepage": "https://github.com/dieWehmut/dsh-digest-delivery#readme",
+  "bugs": {
+    "url": "https://github.com/dieWehmut/dsh-digest-delivery/issues"
+  },
+  "keywords": [
+    "dsh",
+    "digest",
+    "onebot",
+    "pdf",
+    "pdfkit",
+    "chinese"
+  ],
+  "scripts": {
+    "test": "node --test --test-isolation=none test/*.test.js",
+    "test:coverage": "node --test --test-isolation=none --experimental-test-coverage test/*.test.js",
+    "check": "for file in src/*.js test/*.js; do node --check \"$file\" || exit; done",
+    "pack:check": "npm pack --dry-run"
+  },
+  "dependencies": {
+    "pdfkit": "0.21.0"
+  },
+  "devDependencies": {
+    "pdfjs-dist": "6.5.438"
+  }
+}

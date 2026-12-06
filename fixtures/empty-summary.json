@@ -1,0 +1,17 @@
+{
+  "title": "空摘要测试",
+  "source": "DSH 测试聚合器",
+  "generatedAt": "2026-12-05T08:00:00.000Z",
+  "extraFields": {
+    "locale": "zh-CN"
+  },
+  "items": [
+    {
+      "title": "无摘要条目",
+      "source": "开源社区",
+      "publishedAt": "2026-12-01T01:02:03.000Z",
+      "summary": "",
+      "url": "https://example.com/articles/1?from=digest&lang=zh"
+    }
+  ]
+}
