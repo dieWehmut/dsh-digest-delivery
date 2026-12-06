@@ -4,3 +4,8 @@ coverage/
 .pack-smoke/
 .contract-final/
 .DS_Store
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
