@@ -2,7 +2,8 @@ import { displayDate, displayExtraFields, invariant, normalizeDigest } from './v
 
 export const DEFAULT_MAX_CHARS = 12_000;
 
-function truncateCodePoints(text, maxChars) {
+/** Truncate by code points, appending a single ellipsis when characters are dropped. */
+export function truncateCodePoints(text, maxChars) {
   const characters = Array.from(text);
   if (characters.length <= maxChars) return text;
   if (maxChars === 1) return '…';

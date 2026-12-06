@@ -34,11 +34,21 @@ export interface DeliveryTarget {
 }
 
 export interface DeliveryOptions extends DeliveryTarget {
-  mode: 'text' | 'pdf';
+  mode: 'text' | 'pdf' | 'image';
   pdf?: Buffer;
   filename?: string;
   fontPath?: string;
   maxChars?: number;
+  /** Image mode only: the PNG / JPEG / GIF / WebP bytes to send. Never fetched from a URL. */
+  image?: Buffer;
+  /** Image mode only: defaults to 'digest-cover.jpg'; [A-Za-z0-9._-], at most 100 characters. */
+  imageFilename?: string;
+  /** Image mode only: optional accompanying text; omitted or empty sends the image alone. */
+  imageText?: string;
+  /** Image mode only: 'separate' (default) sends text then image; 'attached' sends one message. */
+  imageTextMode?: 'separate' | 'attached';
+  /** Image mode only: largest accepted image Buffer; defaults to DEFAULT_MAX_IMAGE_BYTES. */
+  maxImageBytes?: number;
 }
 
 export interface TransportRequest {
@@ -70,6 +80,28 @@ export interface DeliveryResult {
   confirmation: 'confirmed';
 }
 
+/**
+ * Image mode result. `ok: false` only occurs in 'separate' mode when the text step succeeded and the
+ * image step failed: the text is already on the wire, so callers must not resend it.
+ */
+export interface ImageDeliveryResult {
+  ok: boolean;
+  mode: 'image';
+  action: TransportRequest['action'];
+  target: 'group' | 'private';
+  groupId?: string | number;
+  userId?: string | number;
+  filename: string;
+  retcode: number | null;
+  data: unknown;
+  attempts: number;
+  confirmation: 'confirmed' | 'failed';
+  /** Whether the accompanying text message was sent successfully. */
+  textSent: boolean;
+  /** Present when ok is false: the image step's DeliveryError code, message, and details. */
+  error?: { code: string; message: string; details?: Record<string, unknown> };
+}
+
 export class DeliveryError extends Error {
   code: string;
   action?: TransportRequest['action'];
@@ -82,9 +114,12 @@ export const DEFAULT_TIMEOUT_MS: number;
 export const DEFAULT_MAX_RESPONSE_BYTES: number;
 export const DEFAULT_MAX_ATTEMPTS: number;
 export const DEFAULT_RETRY_DELAY_MS: number;
+export const DEFAULT_MAX_IMAGE_BYTES: number;
 export function formatDigestText(digest: Digest, options?: { maxChars?: number }): string;
 export function renderPdfBuffer(digest: Digest, options?: { fontPath?: string }): Promise<Buffer>;
 export function createDigestPdf(digest: Digest, options: { outputPath: string; fontPath?: string }): Promise<Buffer>;
 export function encodeBase64FileUri(pdf: Buffer): string;
 export function decodeBase64FileUri(uri: string, options?: { requirePdf?: boolean }): Buffer;
-export function deliverDigest(digest: Digest, options: DeliveryOptions): Promise<DeliveryResult>;
+export function deliverDigest(digest: Digest, options: DeliveryOptions & { mode: 'text' | 'pdf' }): Promise<DeliveryResult>;
+export function deliverDigest(digest: Digest, options: DeliveryOptions & { mode: 'image' }): Promise<ImageDeliveryResult>;
+export function deliverDigest(digest: Digest, options: DeliveryOptions): Promise<DeliveryResult | ImageDeliveryResult>;

@@ -1,4 +1,4 @@
-const BASE64_URI_PREFIX = 'base64://';
+export const BASE64_URI_PREFIX = 'base64://';
 const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 /** Encode a complete PDF as a canonical OneBot base64 file URI. */

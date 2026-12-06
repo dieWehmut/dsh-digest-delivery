@@ -1,13 +1,17 @@
-import { formatDigestText } from './format.js';
+import { DEFAULT_MAX_CHARS, formatDigestText, truncateCodePoints } from './format.js';
 import { renderPdfBuffer } from './pdf.js';
 import { invariant, normalizeDigest } from './validation.js';
-import { encodeBase64FileUri } from './onebot.js';
+import { BASE64_URI_PREFIX, encodeBase64FileUri } from './onebot.js';
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
 export const DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024;
 export const DEFAULT_MAX_ATTEMPTS = 3;
 export const DEFAULT_RETRY_DELAY_MS = 200;
+/** Largest accepted `image` Buffer in image mode (5 MiB). */
+export const DEFAULT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+const DEFAULT_IMAGE_FILENAME = 'digest-cover.jpg';
+const IMAGE_FILENAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
 
 /** A structured OneBot transport, protocol, or response failure. */
 export class DeliveryError extends Error {
@@ -229,6 +233,8 @@ async function requestWithRetry({ url, action, params, token, timeout, transport
 /**
  * Deliver a digest through a OneBot HTTP endpoint (loopback-only unless allowRemote is true).
  * Resolves only after a successful OneBot response; all failures reject with DeliveryError.
+ * Image mode with imageTextMode 'separate' is the one exception: when the text step succeeded and only
+ * the image step failed, it resolves with { ok: false, textSent: true } so callers never resend the text.
  * A custom transport receives ({ url, action, params, headers, body, timeoutMs, signal }).
  * @param {import('../types/index.d.ts').Digest} digest
  * @param {import('../types/index.d.ts').DeliveryOptions} options
@@ -250,9 +256,14 @@ export async function deliverDigest(digest, {
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
   retryDelayMs = DEFAULT_RETRY_DELAY_MS,
+  image,
+  imageFilename,
+  imageText,
+  imageTextMode,
+  maxImageBytes,
 } = {}) {
   const normalized = normalizeDigest(digest);
-  invariant(mode === 'text' || mode === 'pdf', "mode must be 'text' or 'pdf'");
+  invariant(mode === 'text' || mode === 'pdf' || mode === 'image', "mode must be 'text' or 'pdf' or 'image'");
   const url = endpointUrl(endpoint, { allowRemote });
   const target = targetOptions({ groupId, userId });
   const timeout = positiveInteger(timeoutMs, DEFAULT_TIMEOUT_MS, 'timeoutMs', 300_000);
@@ -264,7 +275,28 @@ export async function deliverDigest(digest, {
     invariant(mode === 'pdf', 'pdf option is only valid in pdf mode');
     invariant(Buffer.isBuffer(pdf) && pdf.length >= 5 && pdf.subarray(0, 5).toString() === '%PDF-', 'pdf must be a Buffer containing a PDF document when provided');
   }
-  invariant(filename === undefined || (typeof filename === 'string' && validFilename(filename)), 'filename must be a non-empty .pdf basename without path separators or control characters');
+  if (mode !== 'image') {
+    invariant(filename === undefined || (typeof filename === 'string' && validFilename(filename)), 'filename must be a non-empty .pdf basename without path separators or control characters');
+  }
+
+  if (mode === 'image') {
+    return deliverImage({
+      url,
+      target,
+      token,
+      timeout,
+      transport,
+      responseLimit,
+      maxAttempts: attempts,
+      retryDelay,
+      image,
+      imageFilename,
+      imageText,
+      imageTextMode,
+      maxImageBytes,
+      maxChars,
+    });
+  }
 
   let action;
   let params;
@@ -285,6 +317,80 @@ export async function deliverDigest(digest, {
 
   const { payload, attempts: completedAttempts } = await requestWithRetry({ url, action, params, token, timeout, transport, responseLimit, maxAttempts: attempts, retryDelay });
   return { ok: true, mode, action, target: target.kind, ...(target.kind === 'group' ? { groupId: target.id } : { userId: target.id }), ...(mode === 'pdf' ? { filename: params.name } : {}), retcode: payload.retcode, data: payload.data, attempts: completedAttempts, confirmation: 'confirmed' };
+}
+
+/**
+ * Deliver one image Buffer (PNG / JPEG / GIF / WebP) through the existing message actions.
+ * Every option is validated before the first request; image options are ignored outside image mode.
+ */
+async function deliverImage({ url, target, token, timeout, transport, responseLimit, maxAttempts, retryDelay, image, imageFilename, imageText, imageTextMode, maxImageBytes, maxChars }) {
+  if (!Buffer.isBuffer(image)) {
+    throw new DeliveryError('INVALID_IMAGE_DATA', 'image must be a Buffer containing PNG, JPEG, GIF, or WebP data', { details: { received: image === null ? 'null' : typeof image } });
+  }
+  const imageLimit = positiveInteger(maxImageBytes, DEFAULT_MAX_IMAGE_BYTES, 'maxImageBytes');
+  if (image.length > imageLimit) {
+    throw new DeliveryError('IMAGE_TOO_LARGE', `image is ${image.length} bytes, which exceeds maxImageBytes ${imageLimit}`, { details: { bytes: image.length, maxImageBytes: imageLimit } });
+  }
+  if (!hasImageSignature(image)) {
+    throw new DeliveryError('INVALID_IMAGE_DATA', 'image must begin with a PNG, JPEG, GIF, or WebP signature', { details: { bytes: image.length } });
+  }
+  const name = imageFilename == null ? DEFAULT_IMAGE_FILENAME : imageFilename;
+  if (typeof name !== 'string' || !IMAGE_FILENAME_PATTERN.test(name)) {
+    throw new DeliveryError('INVALID_IMAGE_FILENAME', 'imageFilename must be 1-100 characters from [A-Za-z0-9._-]', { details: { imageFilename: typeof name === 'string' ? name : typeof name } });
+  }
+  invariant(imageText == null || typeof imageText === 'string', 'imageText must be a string when provided');
+  const textMode = imageTextMode == null ? 'separate' : imageTextMode;
+  invariant(textMode === 'separate' || textMode === 'attached', "imageTextMode must be 'separate' or 'attached'");
+  const text = typeof imageText === 'string' && imageText.length > 0 ? imageText : null;
+
+  const action = target.kind === 'group' ? 'send_group_msg' : 'send_private_msg';
+  const idKey = target.kind === 'group' ? 'group_id' : 'user_id';
+  const targetFields = target.kind === 'group' ? { groupId: target.id } : { userId: target.id };
+  const imageSegment = { type: 'image', data: { file: `${BASE64_URI_PREFIX}${image.toString('base64')}` } };
+  const request = { url, action, token, timeout, transport, responseLimit, maxAttempts, retryDelay };
+
+  if (text === null || textMode === 'attached') {
+    // One request: the optional text segment precedes the image segment in the same message.
+    const message = text === null ? [imageSegment] : [{ type: 'text', data: { text } }, imageSegment];
+    const { payload, attempts: completedAttempts } = await requestWithRetry({ ...request, params: { [idKey]: target.id, message } });
+    return { ok: true, mode: 'image', action, target: target.kind, ...targetFields, filename: name, retcode: payload.retcode, data: payload.data, attempts: completedAttempts, confirmation: 'confirmed', textSent: text !== null };
+  }
+
+  // separate: a plain text message first (text mode's message shape plus maxChars truncation), then the image.
+  const limit = maxChars === undefined ? DEFAULT_MAX_CHARS : maxChars;
+  invariant(Number.isSafeInteger(limit) && limit > 0, 'maxChars must be a positive safe integer');
+  const { attempts: textAttempts } = await requestWithRetry({ ...request, params: { [idKey]: target.id, message: truncateCodePoints(text, limit) } });
+  try {
+    const { payload, attempts: imageAttempts } = await requestWithRetry({ ...request, params: { [idKey]: target.id, message: [imageSegment] } });
+    return { ok: true, mode: 'image', action, target: target.kind, ...targetFields, filename: name, retcode: payload.retcode, data: payload.data, attempts: textAttempts + imageAttempts, confirmation: 'confirmed', textSent: true };
+  } catch (error) {
+    if (!(error instanceof DeliveryError)) throw error;
+    // The text already reached the chat, so this is reported instead of rejected: callers must not resend it.
+    const details = error.details ?? {};
+    return {
+      ok: false,
+      mode: 'image',
+      action,
+      target: target.kind,
+      ...targetFields,
+      filename: name,
+      retcode: typeof details.retcode === 'number' ? details.retcode : null,
+      data: details.data ?? null,
+      attempts: textAttempts + (typeof details.attempts === 'number' ? details.attempts : 0),
+      confirmation: 'failed',
+      textSent: true,
+      error: { code: error.code, message: error.message, ...(error.details === undefined ? {} : { details: error.details }) },
+    };
+  }
+}
+
+/** True when the buffer starts with a PNG, JPEG, GIF, or WebP signature (magic bytes only). */
+function hasImageSignature(buffer) {
+  if (buffer.length >= 4 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return true;
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return true;
+  if (buffer.length >= 4 && buffer.subarray(0, 4).toString('latin1') === 'GIF8') return true;
+  if (buffer.length >= 12 && buffer.subarray(0, 4).toString('latin1') === 'RIFF' && buffer.subarray(8, 12).toString('latin1') === 'WEBP') return true;
+  return false;
 }
 
 function validFilename(value) {
