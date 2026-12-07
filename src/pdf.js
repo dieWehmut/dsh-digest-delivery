@@ -3,7 +3,7 @@ import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import PDFDocument from 'pdfkit';
-import { displayDate, displayExtraFields, invariant, normalizeDigest } from './validation.js';
+import { displayDate, displayExtraFields, displayPublishedAt, invariant, normalizeDigest } from './validation.js';
 
 export const DEFAULT_FONT_PATH = '/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc';
 const NOTO_SC_FAMILY = 'NotoSerifCJKsc-Regular';
@@ -93,7 +93,7 @@ export async function renderPdfBuffer(digest, { fontPath } = {}) {
         document.fontSize(15).fillColor('#1e3a5f').text(`${index + 1}. ${item.title}`, { lineGap: 3 });
         document.moveDown(0.25);
         addLabelledText(document, '来源', item.source);
-        addLabelledText(document, '发布时间', displayDate(item.publishedAt));
+        addLabelledText(document, '发布时间', displayPublishedAt(item.publishedAt));
         addLabelledText(document, '摘要', item.summary.trim() || '暂无摘要', { lineGap: 2, paragraphGap: 2 });
         for (const [key, value] of displayExtraFields(item.extraFields)) addLabelledText(document, key, value);
         // A dedicated link annotation remains clickable even when the URL wraps across lines.

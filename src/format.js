@@ -1,4 +1,4 @@
-import { displayDate, displayExtraFields, invariant, normalizeDigest } from './validation.js';
+import { displayDate, displayExtraFields, displayPublishedAt, invariant, normalizeDigest } from './validation.js';
 
 export const DEFAULT_MAX_CHARS = 12_000;
 
@@ -23,7 +23,7 @@ export function formatDigestText(digest, { maxChars = DEFAULT_MAX_CHARS } = {}) 
   normalized.items.forEach((item, index) => {
     lines.push(`${index + 1}. ${item.title}`);
     lines.push(`来源：${item.source}`);
-    lines.push(`发布时间：${displayDate(item.publishedAt)}`);
+    lines.push(`发布时间：${displayPublishedAt(item.publishedAt)}`);
     lines.push(`摘要：${item.summary.trim() || '暂无摘要'}`);
     for (const [key, value] of displayExtraFields(item.extraFields)) lines.push(`${key}：${value}`);
     lines.push(`原链接：${item.url}`, '');

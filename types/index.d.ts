@@ -1,7 +1,8 @@
 export interface DigestItem {
   title: string;
   source: string;
-  publishedAt: string | Date;
+  /** Optional: missing, null or blank renders the explicit placeholder instead of a fabricated time. */
+  publishedAt?: string | Date | null;
   summary: string;
   url: string;
   body?: string;

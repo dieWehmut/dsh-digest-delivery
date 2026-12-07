@@ -42,7 +42,7 @@ const digest = {
 };
 ```
 
-`generatedAt` / `publishedAt` 接受非空字符串或 `Date`；字符串按原样展示，不做隐式时区转换。`url` 必须是 HTTP(S) 绝对 URL。`items` 至少一条。`extraFields` 和未识别的 item 字段被允许；只有 `extraFields` 会附加到文本和 PDF，完整 `body` 只进入 PDF。
+`generatedAt` 必须是非空字符串或 `Date`。`publishedAt` 可选：接受字符串、`Date`、`null` 或直接省略；缺失、`null` 或空白时，文本与 PDF 都渲染「发布时间：未知」，**不会**用生成时间或抓取时间冒充。字符串按原样展示，不做隐式时区转换。`url` 必须是 HTTP(S) 绝对 URL。`items` 至少一条。`extraFields` 和未识别的 item 字段被允许；只有 `extraFields` 会附加到文本和 PDF，完整 `body` 只进入 PDF。
 
 所有原始条目先通过完整校验，再按 WHATWG URL 规范化结果稳定去重并保留第一次出现的内容；默认端口等价形式（如 `https://example.com:443/a` 与 `https://example.com/a`）视为同一链接，不同路径、查询参数或 fragment 不去重。只生成本次调用的去重视图，不修改调用方对象，也不做跨请求或全局缓存。文本、PDF 和投递共用这一时机。
 
@@ -56,7 +56,7 @@ import { formatDigestText } from 'dsh-digest-delivery';
 const text = formatDigestText(digest, { maxChars: 4000 });
 ```
 
-`maxChars` 默认 12,000，按 Unicode code point 计数；超长时末尾加省略号。文本包含 digest 标题、来源、生成时间，以及每条目的标题、来源、发布时间、摘要、`extraFields` 和原链接。
+`maxChars` 默认 12,000，按 Unicode code point 计数；超长时末尾加省略号。文本包含 digest 标题、来源、生成时间，以及每条目的标题、来源、发布时间（取不到时为「未知」）、摘要、`extraFields` 和原链接。
 
 ## 内存 PDF / 保存 PDF
 

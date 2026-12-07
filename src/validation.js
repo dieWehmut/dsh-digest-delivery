@@ -21,8 +21,11 @@ export function validateDigest(digest) {
       invariant(typeof item[key] === 'string' && item[key].trim(), `${prefix}.${key} must be a non-empty string`);
     }
     invariant(
-      (typeof item.publishedAt === 'string' && item.publishedAt.trim()) || item.publishedAt instanceof Date,
-      `${prefix}.publishedAt must be a non-empty string or Date`,
+      item.publishedAt === undefined
+        || item.publishedAt === null
+        || typeof item.publishedAt === 'string'
+        || item.publishedAt instanceof Date,
+      `${prefix}.publishedAt must be a string, Date, null or undefined when provided`,
     );
     invariant(typeof item.summary === 'string', `${prefix}.summary must be a string (it may be empty)`);
     invariant(item.body === undefined || typeof item.body === 'string', `${prefix}.body must be a string when provided`);
@@ -48,6 +51,16 @@ export function normalizeDigest(digest) {
 
 export function displayDate(value) {
   return value instanceof Date ? value.toISOString() : value;
+}
+
+/** Placeholder rendered when an item has no real publish time; never substitute generatedAt or a crawl time. */
+export const UNKNOWN_PUBLISHED_AT = '未知';
+
+/** publishedAt is optional: missing, null or blank renders the explicit placeholder. */
+export function displayPublishedAt(value) {
+  if (value === undefined || value === null) return UNKNOWN_PUBLISHED_AT;
+  const text = displayDate(value);
+  return typeof text === 'string' && text.trim() ? text : UNKNOWN_PUBLISHED_AT;
 }
 
 export function displayExtraFields(extraFields = {}) {
