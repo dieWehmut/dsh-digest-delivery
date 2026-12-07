@@ -1,6 +1,6 @@
 {
   "name": "dsh-digest-delivery",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Format, render, and deliver Chinese digests as text or linked PDF files over OneBot.",
   "type": "module",
   "main": "./src/index.js",

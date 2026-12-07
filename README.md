@@ -4,7 +4,7 @@
 
 独立、无框架的 Node.js ESM 包：把 digest 格式化为中文纯文本，生成可检索、可分页、带可点击原链接的 PDF，并通过 OneBot HTTP API 投递到群聊或私聊。
 
-- 包名 / 版本：`dsh-digest-delivery@0.1.0`
+- 包名 / 版本：`dsh-digest-delivery@0.2.0`
 - 运行时：Node.js **22 或更新版本**（ESM）
 - 许可证：MIT
 - 仓库：https://github.com/dieWehmut/dsh-digest-delivery
