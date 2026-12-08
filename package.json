@@ -41,8 +41,8 @@
     "chinese"
   ],
   "scripts": {
-    "test": "node --test --test-isolation=none test/*.test.js",
-    "test:coverage": "node --test --test-isolation=none --experimental-test-coverage test/*.test.js",
+    "test": "node --test test/*.test.js",
+    "test:coverage": "node --test --experimental-test-coverage test/*.test.js",
     "check": "for file in src/*.js test/*.js; do node --check \"$file\" || exit; done",
     "pack:check": "npm pack --dry-run"
   },

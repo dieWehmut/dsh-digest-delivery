@@ -11,9 +11,13 @@
 
 ## 安装
 
+本包通过 GitHub Release 的 npm 格式 tarball 分发，不依赖 npm registry 中的同名包。发布 `v0.2.0` 后可安装：
+
 ```sh
-npm install dsh-digest-delivery
+npm install https://github.com/dieWehmut/dsh-digest-delivery/releases/download/v0.2.0/dsh-digest-delivery-0.2.0.tgz
 ```
+
+也可下载后使用本地 tarball 的绝对路径。安装时应核对 Release 对应的提交和资产 SHA-256；与摘要插件一起安装时必须显式包含本包，不能只依赖 optional peer 自动解析。
 
 PDF 渲染使用锁定版本 PDFKit。默认中文字体为：
 
